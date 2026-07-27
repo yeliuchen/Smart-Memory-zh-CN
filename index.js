@@ -1914,7 +1914,8 @@ jQuery(async function () {
   loadSettings();
   registerSmartMemoryMacros();
 
-  const html = await renderExtensionTemplateAsync('third-party/Smart-Memory', 'settings', {
+  const extPath = new URL('.', import.meta.url).pathname.match(/\/scripts\/extensions\/(.+)\//)?.[1] || 'third-party/Smart-Memory';
+  const html = await renderExtensionTemplateAsync(extPath, 'settings', {
     defaultSettings,
   });
   $('#extensions_settings').append(html);
