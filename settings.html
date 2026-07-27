@@ -1,0 +1,2118 @@
+<div id="smart_memory_settings">
+  <div class="inline-drawer">
+    <div class="inline-drawer-toggle inline-drawer-header">
+      <div class="flex-container alignitemscenter margin0">
+        <b>智能记忆</b>
+        <small
+          id="sm_status"
+          style="margin-left: 8px; color: var(--SmartReplyColor, #aaa); font-weight: normal"
+        ></small>
+        <span id="sm_continuity_badge" style="display: none"></span>
+      </div>
+      <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+    </div>
+    <div class="inline-drawer-content">
+      <!-- Master toggle -->
+      <div class="sm-block">
+        <label class="checkbox_label">
+          <input id="sm_enabled" type="checkbox" />
+          <span>启用智能记忆</span>
+        </label>
+      </div>
+
+      <!-- Embedding inactive notice - toggled by updateEmbeddingNotice() in index.js -->
+      <div id="sm_embedding_notice" class="sm-block" style="display: none">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>
+          语义嵌入未激活。记忆去重将回退到关键词匹配，
+          这将遗漏同义改写——同一事实或故事线可能以不同措辞被多次存储。
+          <a id="sm_embedding_notice_link" href="#">设置嵌入</a>
+        </span>
+      </div>
+
+      <!-- Memorize / reset buttons -->
+      <div class="sm-block" style="display: flex; flex-direction: column; gap: 6px">
+        <div class="sm-btn-row" style="align-items: center">
+          <button id="sm_catch_up" class="menu_button menu_button_icon">
+            <i class="fa-solid fa-forward-fast"></i>
+            <span>
+              记忆聊天
+              <span
+                class="sm-info"
+                data-tooltip="读取完整的聊天历史并从中构建记忆——长期事实、会话细节、场景历史、故事弧线和摘要。使用此功能让智能记忆快速了解现有聊天。长聊天可能需要一些时间。"
+                >ⓘ</span
+              >
+            </span>
+          </button>
+          <button
+            id="sm_cancel_catch_up"
+            class="menu_button menu_button_icon"
+            style="display: none"
+          >
+            <i class="fa-solid fa-xmark"></i>
+            <span>取消</span>
+          </button>
+        </div>
+        <div class="sm-btn-row">
+          <button id="sm_clear_chat_context" class="menu_button menu_button_icon">
+            <i class="fa-solid fa-broom"></i>
+            <span>
+              忘记此聊天
+              <span
+                class="sm-info"
+                data-tooltip="清除此聊天的所有智能记忆上下文。长期记忆、关系历史、视角与秘密、状态卡、正典和固定弧线不受影响。"
+                >ⓘ</span
+              >
+            </span>
+          </button>
+          <button id="sm_fresh_start_button" class="menu_button menu_button_icon">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>
+              全新开始
+              <span
+                class="sm-info"
+                data-tooltip="永久删除此角色和聊天的所有智能记忆数据——长期记忆、正典、所有聊天上下文等。此操作不可撤销。"
+                >ⓘ</span
+              >
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Read-only mode - sits below the chat action buttons since it is a
+           chat-level mode switch, not a per-tier setting -->
+      <div class="sm-block">
+        <label class="checkbox_label">
+          <input id="sm_read_only" type="checkbox" />
+          <span>
+            只读模式 - 保护角色记忆
+            <span
+              class="sm-info"
+              data-tooltip="角色带着所有记忆出现并正常表现，但此聊天中的任何内容都不会被保存。在写入角色历史之前尝试冒险场景，或者毫无后果地放手一搏——破坏关系、开始战斗、测试戏剧性告白。再次关闭后，他们的记忆将保持原样。"
+              >ⓘ</span
+            >
+          </span>
+        </label>
+      </div>
+
+      <hr class="sysHR" />
+
+      <!-- ══ TOKEN USAGE ══ -->
+      <div class="sm-token-section">
+        <p class="sm-section-title">
+          Token 用量
+          <span
+            class="sm-info"
+            data-tooltip="当前每个智能记忆层级注入的估计 token 数。每次生成后更新。悬停在彩色段上可查看层级明细。使用约 4 字符/token——足够用于调整预算，不适合精确计数。"
+            >ⓘ</span
+          >
+        </p>
+        <div class="sm-token-bar-wrap">
+          <div id="sm_token_bar" class="sm-token-bar"></div>
+        </div>
+        <div class="sm-token-total">
+          <span id="sm_token_used">~0</span> / <span id="sm_token_max">?</span> tokens &mdash;
+          <span id="sm_token_pct">0</span>% 上下文
+        </div>
+        <div id="sm_token_group_rows" class="sm-token-group-rows" style="display: none"></div>
+        <button id="sm_reset_budgets" class="menu_button" style="width: 100%; margin-top: 6px">
+          重置预算为默认值
+        </button>
+      </div>
+
+      <!-- Hidden backing store for the group character selection - driven by clicking the per-character token bar rows -->
+      <select id="sm_group_char_select" style="display: none"></select>
+
+      <!-- ══ LONG-TERM ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_longterm_enabled" class="sm-section-toggle" />
+          长期记忆
+          <span
+            class="sm-info"
+            data-tooltip="从对话中提取事实、关系历史、偏好和重要事件，并按角色永久存储。这些记忆在每次与该角色聊天开始时注入，以便 AI 始终知道他们是谁。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前角色的记忆</p>
+          <div id="sm_memories_list" class="sm_memories_list"></div>
+          <div class="sm-block sm-btn-row" style="margin-top: 6px">
+            <button id="sm_extract_now" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>
+                立即提取
+                <span
+                  class="sm-info"
+                  data-tooltip="从最近 20 条消息中提取长期记忆。完整聊天历史请使用"记忆聊天"功能。"
+                  >ⓘ</span
+                >
+              </span>
+            </button>
+            <button id="sm_clear_memories" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>清除记忆</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">Extraction</p>
+          <div class="sm-block sm-advanced-only">
+            <label
+              >每 <b><span id="sm_longterm_extract_every_value"></span></b> 条 AI 消息提取一次</label
+            >
+            <input
+              id="sm_longterm_extract_every"
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value="{{defaultSettings.longterm_extract_every}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >每个角色最多存储记忆数：
+              <b><span id="sm_longterm_max_memories_value"></span></b
+            ></label>
+            <input
+              id="sm_longterm_max_memories"
+              type="range"
+              min="5"
+              max="50"
+              step="5"
+              value="{{defaultSettings.longterm_max_memories}}"
+            />
+          </div>
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：<b><span id="sm_longterm_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将优先丢弃最旧的记忆。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_longterm_inject_budget" type="range" min="100" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              模板
+              <span
+                class="sm-info"
+                data-tooltip="在将记忆列表注入提示词之前将其包裹。使用 {{memories}} 作为占位符。"
+                >ⓘ</span
+              >
+            </label>
+            <textarea
+              id="sm_longterm_template"
+              class="text_pole textarea_compact"
+              rows="2"
+              placeholder="来自之前对话的记忆：\n{{memories}}"
+            ></textarea>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_longterm_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_longterm_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_longterm_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_longterm_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_longterm_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label class="flex-container alignItemsCenter" style="gap: 6px">
+              <span
+                >触发记忆：聊天内深度
+                <span
+                  class="sm-info"
+                  data-tooltip="关键词触发器匹配当前轮次的记忆会在此聊天内深度处再次注入，更靠近提示词。较低的值将块放置在更靠近当前消息的位置。"
+                  >ⓘ</span
+                ></span
+              >
+              <input
+                id="sm_longterm_triggered_depth"
+                class="text_pole widthUnset"
+                type="number"
+                min="0"
+                max="999"
+                style="width: 4em"
+              />
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ SESSION MEMORY ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_session_enabled" class="sm-section-toggle" />
+          会话记忆
+          <span
+            class="sm-info"
+            data-tooltip="捕获当前聊天的细粒度细节——场景细节、揭示、角色发展。比长期记忆更具体，不跨会话持久化。帮助 AI 保持对本会话已建立内容的感知。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前会话的记忆</p>
+          <div id="sm_session_list" class="sm_memories_list"></div>
+          <div class="sm-block sm-btn-row" style="margin-top: 6px">
+            <button id="sm_extract_session_now" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>
+                立即提取
+                <span
+                  class="sm-info"
+                  data-tooltip="从最近 40 条消息中提取会话细节。完整聊天历史请使用"记忆聊天"功能。"
+                  >ⓘ</span
+                >
+              </span>
+            </button>
+            <button id="sm_clear_session" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>清除会话记忆</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">Extraction</p>
+          <div class="sm-block sm-advanced-only">
+            <label
+              >每 <b><span id="sm_session_extract_every_value"></span></b> 条 AI 消息提取一次</label
+            >
+            <input
+              id="sm_session_extract_every"
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value="{{defaultSettings.session_extract_every}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >最大会话记忆数：<b><span id="sm_session_max_memories_value"></span></b
+            ></label>
+            <input
+              id="sm_session_max_memories"
+              type="range"
+              min="5"
+              max="60"
+              step="5"
+              value="{{defaultSettings.session_max_memories}}"
+            />
+          </div>
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：<b><span id="sm_session_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将优先丢弃最旧的记忆。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_session_inject_budget" type="range" min="100" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              模板
+              <span
+                class="sm-info"
+                data-tooltip="使用 {{session}} 作为会话记忆列表的占位符。"
+                >ⓘ</span
+              >
+            </label>
+            <textarea
+              id="sm_session_template"
+              class="text_pole textarea_compact"
+              rows="2"
+              placeholder="本次会话的细节：\n{{session}}"
+            ></textarea>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_session_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_session_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_session_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_session_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_session_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ SHORT-TERM ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_compaction_enabled" class="sm-section-toggle" />
+          短期记忆
+          <span
+            class="sm-info"
+            data-tooltip="监视上下文使用百分比，并在超过阈值时生成滚动摘要。从上下文窗口中掉落的旧消息仍由摘要覆盖。使用渐进式压缩——后续运行会扩展现有摘要，而不是从头重写。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前摘要</p>
+          <div class="sm-block">
+            <label>
+              摘要
+              <small style="color: var(--SmartReplyColor, #aaa)"
+                >（可编辑 - 修改立即生效）</small
+              >
+            </label>
+            <textarea
+              id="sm_current_summary"
+              class="text_pole textarea_compact"
+              rows="5"
+              placeholder="尚无摘要。当上下文阈值达到时，将自动生成摘要。"
+            ></textarea>
+          </div>
+          <div class="sm-block sm-btn-row">
+            <button id="sm_summarize_now" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-brain"></i>
+              <span>立即总结</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Extraction</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              上下文阈值：
+              <b><span id="sm_compaction_threshold_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="智能记忆在上下文使用百分比超过此值后才生成摘要。较低的值产生更频繁的摘要；较高的值让上下文在压缩前填充更多内容。"
+                >ⓘ</span
+              >
+            </label>
+            <input
+              id="sm_compaction_threshold"
+              type="range"
+              min="50"
+              max="95"
+              step="5"
+              value="{{defaultSettings.compaction_threshold}}"
+            />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              回复长度：<b><span id="sm_compaction_response_length_value"></span></b> tokens
+            </label>
+            <input
+              id="sm_compaction_response_length"
+              type="range"
+              min="500"
+              max="3000"
+              step="100"
+              value="{{defaultSettings.compaction_response_length}}"
+            />
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              模板
+              <span
+                class="sm-info"
+                data-tooltip="在将摘要文本注入提示词之前将其包裹。使用 {{summary}} 作为摘要内容的占位符。"
+                >ⓘ</span
+              >
+            </label>
+            <textarea
+              id="sm_compaction_template"
+              class="text_pole textarea_compact"
+              rows="2"
+              placeholder="到目前为止的故事：\n{{summary}}"
+            ></textarea>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_compaction_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_compaction_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_compaction_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_compaction_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_compaction_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ SCENE DETECTION ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_scene_enabled" class="sm-section-toggle" />
+          场景检测与历史
+          <span
+            class="sm-info"
+            data-tooltip="检测场景何时变化——时间跳跃、地点转换或情绪中断——并生成已完成场景的简短摘要。场景摘要被注入上下文，以便 AI 知道你去过哪里，而不仅仅是现在在哪里。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">场景历史</p>
+          <div id="sm_scenes_list" class="sm_scenes_list">
+            <div class="sm_no_char">尚无场景记录。</div>
+          </div>
+          <div class="sm-block sm-btn-row" style="margin-top: 6px">
+            <button id="sm_extract_scenes_now" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>
+                提取场景
+                <span
+                  class="sm-info"
+                  data-tooltip="将当前场景缓冲区（自上次检测到场景中断以来的消息）总结为场景条目。如果缓冲区不存在，则回退到最近 40 条消息。完整聊天历史请使用"记忆聊天"功能。"
+                  >ⓘ</span
+                >
+              </span>
+            </button>
+            <button id="sm_clear_scenes" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>清除场景历史</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">Detection</p>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_scene_ai_detect" type="checkbox" />
+              <span>
+                使用 AI 检测
+                <span
+                  class="sm-info"
+                  data-tooltip="要求 LLM 判断每条消息后是否发生了场景中断。比启发式模式匹配更准确，但每条消息需要额外调用一次模型。默认关闭以节省硬件成本。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+
+          <p class="sm-section-title">Settings</p>
+          <div class="sm-block">
+            <label
+              >保留最近 <b><span id="sm_scene_max_history_value"></span></b> 个场景</label
+            >
+            <input
+              id="sm_scene_max_history"
+              type="range"
+              min="1"
+              max="15"
+              step="1"
+              value="{{defaultSettings.scene_max_history}}"
+            />
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：<b><span id="sm_scene_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将优先丢弃最旧的场景。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_scene_inject_budget" type="range" min="100" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_scene_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_scene_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_scene_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_scene_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_scene_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ STORY ARCS ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_arcs_enabled" class="sm-section-toggle" />
+          故事弧线
+          <span
+            class="sm-info"
+            data-tooltip="追踪未解决的故事线索——做出的承诺、角色目标、谜团、紧张关系。注入上下文，以便 AI 保持对故事走向的感知，不会忘记已经设定的内容。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">活跃线索</p>
+          <div id="sm_arcs_list" class="sm_arcs_list">
+            <div class="sm_no_char">尚无开放的故事线索。</div>
+          </div>
+
+          <div id="sm_resolved_arcs_section" style="display: none">
+            <details id="sm_resolved_arcs_details">
+              <summary class="sm_resolved_arcs_summary">已解决线索</summary>
+              <div id="sm_resolved_arcs_list" class="sm_arcs_list" style="margin-top: 6px"></div>
+            </details>
+          </div>
+
+          <div class="sm-block sm-btn-row" style="margin-top: 6px">
+            <button id="sm_extract_arcs_now" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>
+                立即提取弧线
+                <span
+                  class="sm-info"
+                  data-tooltip="从最近 100 条消息中提取故事弧线。弧线需要比其他层级更宽的窗口来检测解决。完整聊天历史请使用"记忆聊天"功能。"
+                  >ⓘ</span
+                >
+              </span>
+            </button>
+            <button id="sm_clear_arcs" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>清除弧线</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">Extraction</p>
+          <div class="sm-block">
+            <label
+              >最大追踪弧线数：<b><span id="sm_arcs_max_value"></span></b
+            ></label>
+            <input
+              id="sm_arcs_max"
+              type="range"
+              min="3"
+              max="20"
+              step="1"
+              value="{{defaultSettings.arcs_max}}"
+            />
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：<b><span id="sm_arcs_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将优先丢弃最旧的故事线索。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_arcs_inject_budget" type="range" min="100" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_arcs_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_arcs_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_arcs_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_arcs_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_arcs_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ CONSOLIDATION ══ -->
+      <details class="sm-section sm-advanced-only">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_consolidate_enabled" class="sm-section-toggle" />
+          整合
+          <span
+            class="sm-info"
+            data-tooltip="每次提取通过后，将累积的记忆发送给 LLM，将近似的重复和冗余条目合并为更丰富的单个项目。在后台静默运行。推荐启用——防止同一信息以多种略有不同形式存储。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">长期记忆</p>
+          <div class="sm-block">
+            <label>
+              在 <b><span id="sm_longterm_threshold_fact_value"></span></b> 条未处理项目后整合[事实]
+              <span
+                class="sm-info"
+                data-tooltip="长期整合的按类型触发器。较低的值更早合并重复项，但更频繁地运行整合。"
+                >ⓘ</span
+              >
+            </label>
+            <input
+              id="sm_longterm_threshold_fact"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.longterm_consolidation_threshold_fact}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >在 <b><span id="sm_longterm_threshold_relationship_value"></span></b> 条未处理项目后整合[关系]</label
+            >
+            <input
+              id="sm_longterm_threshold_relationship"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.longterm_consolidation_threshold_relationship}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >在 <b><span id="sm_longterm_threshold_preference_value"></span></b> 条未处理项目后整合[偏好]</label
+            >
+            <input
+              id="sm_longterm_threshold_preference"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.longterm_consolidation_threshold_preference}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >在 <b><span id="sm_longterm_threshold_event_value"></span></b> 条未处理项目后整合[事件]</label
+            >
+            <input
+              id="sm_longterm_threshold_event"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.longterm_consolidation_threshold_event}}"
+            />
+          </div>
+
+          <p class="sm-section-title">会话记忆</p>
+          <div class="sm-block">
+            <label>
+              在 <b><span id="sm_session_threshold_scene_value"></span></b> 条未处理项目后整合[场景]
+              <span
+                class="sm-info"
+                data-tooltip="会话整合的按类型触发器。较低的值更早合并重复项，但更频繁地运行整合。"
+                >ⓘ</span
+              >
+            </label>
+            <input
+              id="sm_session_threshold_scene"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.session_consolidation_threshold_scene}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >在 <b><span id="sm_session_threshold_revelation_value"></span></b> 条未处理项目后整合[揭示]</label
+            >
+            <input
+              id="sm_session_threshold_revelation"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.session_consolidation_threshold_revelation}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >在 <b><span id="sm_session_threshold_development_value"></span></b> 条未处理项目后整合[发展]</label
+            >
+            <input
+              id="sm_session_threshold_development"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.session_consolidation_threshold_development}}"
+            />
+          </div>
+          <div class="sm-block">
+            <label
+              >在 <b><span id="sm_session_threshold_detail_value"></span></b> 条未处理项目后整合[细节]</label
+            >
+            <input
+              id="sm_session_threshold_detail"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="{{defaultSettings.session_consolidation_threshold_detail}}"
+            />
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ CANON ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_canon_enabled" class="sm-section-toggle" />
+          正典
+          <span
+            class="sm-info"
+            data-tooltip="从已解决弧线摘要和高重要性记忆中手动编译的稳定叙事文本。涵盖角色是谁、发生了什么以及关键关系——跨会话提供一致的长期锚点。通过其自己的插槽注入，与短期摘要共存。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前正典</p>
+          <div class="sm-block">
+            <label>
+              正典
+              <small style="color: var(--SmartReplyColor, #aaa)"
+                >（可编辑 - 修改立即生效）</small
+              >
+            </label>
+            <textarea
+              id="sm_canon_display"
+              class="text_pole textarea_compact"
+              rows="5"
+              placeholder="尚无正典。在拥有至少一个已解决弧线摘要后，请在下方生成。"
+            ></textarea>
+          </div>
+          <div class="sm-block sm-btn-row">
+            <button
+              id="sm_generate_canon"
+              class="menu_button menu_button_icon"
+              title="从已解决弧线摘要和高重要性记忆生成稳定的正典叙事。"
+            >
+              <i class="fa-solid fa-book-open"></i>
+              <span>生成正典</span>
+            </button>
+          </div>
+          <div id="sm_canon_status" class="sm_canon_status"></div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：<b><span id="sm_canon_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果超出此限制，将从末尾裁剪正典文本。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_canon_inject_budget" type="range" min="100" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              模板
+              <span
+                class="sm-info"
+                data-tooltip="在将正典文本注入提示词之前将其包裹。使用 {{canon}} 作为占位符。"
+                >ⓘ</span
+              >
+            </label>
+            <textarea
+              id="sm_canon_template"
+              class="text_pole textarea_compact"
+              rows="2"
+              placeholder="角色历史：&#10;{{canon}}"
+            ></textarea>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_canon_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_canon_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_canon_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_canon_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_canon_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ CHARACTER & WORLD PROFILES ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_profiles_enabled" class="sm-section-toggle" />
+          角色与世界画像
+          <span
+            class="sm-info"
+            data-tooltip="从存储的记忆生成的紧凑状态快照（当前目标、情绪姿态、世界状态、关系），每轮注入作为 AI 的稳定锚点。每次提取通过后重新生成，聊天加载过时时也会重新生成，并可选择按消息数量计划重新生成（仅 Profile B）。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前画像</p>
+          <div id="sm_profiles_display" class="sm_profiles_display">
+            <span class="sm-muted">尚未生成画像。</span>
+          </div>
+          <div class="sm-block sm-btn-row" style="margin-top: 4px">
+            <button id="sm_profiles_regenerate" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-rotate"></i>
+              <span>立即重新生成画像</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">生成</p>
+          <div class="sm-block">
+            <label
+              >超过以下时间后重新生成：
+              <b><span id="sm_profiles_stale_threshold_value"></span></b
+            ></label>
+            <input
+              id="sm_profiles_stale_threshold"
+              type="range"
+              min="5"
+              max="120"
+              step="5"
+              value="{{defaultSettings.profiles_stale_threshold_minutes}}"
+            />
+          </div>
+          <div class="sm-block sm-profile-b-only">
+            <label
+              >同时每：
+              <b><span id="sm_profiles_regen_every_value"></span></b>
+              <span class="sm-profile-tag">Profile B</span>
+              <span
+                class="sm-info"
+                data-tooltip="仅 Profile B。即使未运行提取，也每 N 条消息重新生成画像。0 = 仅提取时（默认）。当提取频率较高但希望画像在提取之间保持新鲜时很有用。"
+                >ⓘ</span
+              >
+            </label>
+            <input
+              id="sm_profiles_regen_every"
+              type="range"
+              min="0"
+              max="20"
+              step="1"
+              value="{{defaultSettings.profiles_regen_every}}"
+            />
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：<b><span id="sm_profiles_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将丢弃部分（角色状态优先，关系最后）。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_profiles_inject_budget" type="range" min="100" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_profiles_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_profiles_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_profiles_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_profiles_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_profiles_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ RELATIONSHIP HISTORY ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_relationships_enabled" class="sm-section-toggle" />
+          关系历史
+          <span
+            class="sm-info"
+            data-tooltip="追踪跨会话角色之间关系的情感状态——信任、喜爱、敌意、亏欠。每次提取通过以增量方式更新。仅注入与当前聊天相关的关系。像长期记忆一样跨聊天持久化。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前关系对</p>
+          <div id="sm_relationships_list" class="sm_memories_list"></div>
+          <div class="sm-block sm-btn-row" style="margin-top: 6px">
+            <button id="sm_add_relationship" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-plus"></i>
+              <span>添加关系对</span>
+            </button>
+            <button id="sm_clear_relationships" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>清除全部</span>
+            </button>
+          </div>
+          <div
+            id="sm_relationship_add_form"
+            class="sm-block"
+            style="margin-top: 6px; display: none"
+          >
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+              <input
+                id="sm_rel_subject"
+                type="text"
+                class="text_pole"
+                placeholder="主体"
+                style="flex: 1; min-width: 80px"
+              />
+              <span>→</span>
+              <input
+                id="sm_rel_target"
+                type="text"
+                class="text_pole"
+                placeholder="目标"
+                style="flex: 1; min-width: 80px"
+              />
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px">
+              <input
+                id="sm_rel_descriptors"
+                type="text"
+                class="text_pole"
+                placeholder="例如：喜爱(高), 谨慎(中), 紧张(低)"
+                style="flex: 1"
+              />
+            </div>
+            <div class="sm-btn-row" style="margin-top: 4px">
+              <button id="sm_rel_save" class="menu_button menu_button_icon">
+                <i class="fa-solid fa-check"></i>
+                <span>保存</span>
+              </button>
+              <button id="sm_rel_cancel" class="menu_button menu_button_icon">
+                <i class="fa-solid fa-xmark"></i>
+                <span>取消</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：
+              <b><span id="sm_relationships_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。作为安全上限——相关性过滤器已限制注入内容。如果总数超过此限制，将丢弃关系对。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_relationships_inject_budget" type="range" min="50" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_relationships_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_relationships_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_relationships_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_relationships_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_relationships_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ PERSPECTIVES & SECRETS ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_epistemic_enabled" class="sm-section-toggle" />
+          视角与秘密
+          <span
+            class="sm-info"
+            data-tooltip="提取每个角色知道、怀疑、（错误）相信、不知道以及正在主动隐瞒的内容。每次场景中断提取一次。响应角色的知识块被私下注入，以便 AI 保持视角准确的行为——知道要揭示什么、隐藏什么以及他们真正不知道什么。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">当前角色的条目</p>
+          <div id="sm_epistemic_list" class="sm_memories_list"></div>
+
+          <!-- Add/edit form (hidden by default) -->
+          <div id="sm_epistemic_add_form" class="sm-block" style="margin-top: 6px; display: none">
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap">
+              <select id="sm_ep_type" class="text_pole widthNatural">
+                <option value="knows">知道</option>
+                <option value="suspects">怀疑</option>
+                <option value="unaware">不知道</option>
+                <option value="believes">相信（错误）</option>
+                <option value="hiding">隐瞒</option>
+              </select>
+              <input
+                id="sm_ep_subject"
+                type="text"
+                class="text_pole"
+                placeholder="主体（角色名）"
+                style="flex: 1; min-width: 80px"
+              />
+              <input
+                id="sm_ep_target"
+                type="text"
+                class="text_pole sm_ep_target_field"
+                placeholder="来自（目标）"
+                style="flex: 1; min-width: 80px; display: none"
+              />
+            </div>
+            <div style="margin-top: 4px">
+              <input
+                id="sm_ep_content"
+                type="text"
+                class="text_pole"
+                placeholder="他们知道/怀疑/相信的内容..."
+                style="width: 100%"
+              />
+            </div>
+            <div class="sm-btn-row" style="margin-top: 4px">
+              <button id="sm_ep_save" class="menu_button menu_button_icon">
+                <i class="fa-solid fa-check"></i>
+                <span>保存</span>
+              </button>
+              <button id="sm_ep_cancel" class="menu_button menu_button_icon">
+                <i class="fa-solid fa-xmark"></i>
+                <span>取消</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="sm-block sm-btn-row" style="margin-top: 6px">
+            <button id="sm_epistemic_add" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-plus"></i>
+              <span>添加条目</span>
+            </button>
+            <button id="sm_epistemic_clear" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-trash-can"></i>
+              <span>清除全部</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">设置</p>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_epistemic_inject_unaware" type="checkbox" />
+              <span>
+                注入"不知道"条目
+                <span
+                  class="sm-info"
+                  data-tooltip="在每个角色注入的知识块中包括他们不知道的内容。适用于戏剧性讽刺——AI 知道角色被蒙在鼓里，不会让他们基于不应知道的信息而行动。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_epistemic_secondhand_framing" type="checkbox" />
+              <span>
+                标注间接长期记忆
+                <span
+                  class="sm-info"
+                  data-tooltip="当长期记忆从回应角色未出现的场景中提取时，在注入中为其添加 [间接] 前缀。禁用则完全省略非目击记忆。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：
+              <b><span id="sm_epistemic_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将从知识块末尾丢弃内容。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_epistemic_inject_budget" type="range" min="50" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_epistemic_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_epistemic_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_epistemic_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_epistemic_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_epistemic_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ STATE LEDGER ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_state_ledger_enabled" class="sm-section-toggle" />
+          状态账本
+          <span
+            class="sm-info"
+            data-tooltip="追踪命名实体（角色、物体、地点、派系）的当前可观察状态。按会话提取并注入为紧凑快照：位置、伤势、服装、心情、状态、 occupants 等。让 AI 基于当前可见的内容，而不是依赖分散的记忆。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-muted sm-block sm-simple-only">
+            状态卡在角色扮演期间自动提取。启用此层级并使用配置中的模型测试来验证您的模型是否处理良好。高级注入设置在高级模式下可用。
+          </p>
+          <p class="sm-section-title sm-advanced-only">Injection</p>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              注入 token 预算：
+              <b><span id="sm_state_ledger_inject_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次生成注入的最大 token 数。如果总数超过此限制，将从末尾丢弃状态卡。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_state_ledger_inject_budget" type="range" min="50" max="4000" step="50" />
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>注入位置</label>
+            <div class="radio_group">
+              <label>
+                <input type="radio" name="sm_state_ledger_position" value="2" />
+                <span>在主提示词之前</span>
+              </label>
+              <label>
+                <input type="radio" name="sm_state_ledger_position" value="0" />
+                <span>在主提示词之后</span>
+              </label>
+              <label class="flex-container alignItemsCenter">
+                <input type="radio" name="sm_state_ledger_position" value="1" />
+                <span>聊天内 @ 深度</span>
+                <input
+                  id="sm_state_ledger_depth"
+                  class="text_pole widthUnset"
+                  type="number"
+                  min="0"
+                  max="999"
+                  style="width: 4em; margin: 0 4px"
+                />
+                <span>作为</span>
+                <select id="sm_state_ledger_role" class="text_pole widthNatural">
+                  <option value="0">系统</option>
+                  <option value="1">用户</option>
+                  <option value="2">助手</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ AWAY RECAP ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          <input type="checkbox" id="sm_recap_enabled" class="sm-section-toggle" />
+          离线回顾
+          <span
+            class="sm-info"
+            data-tooltip='当您离开聊天超过阈值后返回时，智能记忆会生成一个简短的"前情提要..."摘要并将其显示为弹窗，以便您在继续之前了解进展。'
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <div class="sm-block sm-btn-row" style="margin-top: 4px">
+            <button id="sm_recap_now" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+              <span>立即生成回顾</span>
+            </button>
+          </div>
+
+          <p class="sm-section-title">触发条件</p>
+          <div class="sm-block">
+            <label
+              >超过以下时间后生成回顾：<b><span id="sm_recap_threshold_value"></span></b
+            ></label>
+            <input
+              id="sm_recap_threshold"
+              type="range"
+              min="1"
+              max="48"
+              step="1"
+              value="{{defaultSettings.recap_threshold_hours}}"
+            />
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ ENTITY REGISTRY ══ -->
+      <details class="sm-section">
+        <summary class="sm-section-header">
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          实体注册表
+          <span
+            class="sm-info"
+            data-tooltip="从故事中提取的角色、地点和其他命名实体。每个实体链接到引用它的记忆。单击实体以查看其记忆时间线。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <div class="sm-block sm-btn-row" style="margin-bottom: 6px">
+            <button
+              id="sm_open_graph_btn"
+              class="menu_button"
+              title="查看力导向记忆图谱"
+            >
+              <i class="fa-solid fa-diagram-project"></i> 查看图谱
+            </button>
+          </div>
+          <div id="sm_entity_panel" class="sm_entity_panel">
+            <span class="sm-muted">尚未提取实体。</span>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ CONTINUITY CHECKER ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          连续性检查
+          <span
+            class="sm-info"
+            data-tooltip="将上一条 AI 回复与摘要和记忆中已建立的事实进行比较，然后列出发现的所有矛盾。仅手动操作——在感觉不对劲的回复后点击。也可作为 /sm-check 斜杠命令使用。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <div class="sm-block sm-btn-row">
+            <button id="sm_check_continuity" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-scale-balanced"></i>
+              <span>检查上一条回复</span>
+            </button>
+          </div>
+
+          <div
+            id="sm_continuity_result"
+            class="sm_continuity_result"
+            style="display: none; margin-top: 8px"
+          ></div>
+
+          <div class="sm-block sm-profile-b-only" style="margin-top: 8px">
+            <label class="checkbox_label">
+              <input id="sm_auto_check" type="checkbox" />
+              <span
+                >每次回复后自动检查
+                <span class="sm-profile-tag">Profile B</span>
+                <span
+                  class="sm-info"
+                  data-tooltip="每次 AI 回复后自动运行连续性检查。仅 Profile B。如果您希望通过上述按钮手动运行检查，请禁用以减少模型调用。"
+                  >ⓘ</span
+                ></span
+              >
+            </label>
+          </div>
+
+          <div class="sm-block sm-profile-b-only" style="margin-top: 8px">
+            <label class="checkbox_label">
+              <input id="sm_auto_repair" type="checkbox" />
+              <span
+                >自动修复矛盾
+                <span class="sm-profile-tag">Profile B</span>
+                <span
+                  class="sm-info"
+                  data-tooltip="发现矛盾时，自动生成简短的纠正说明并注入到下一条 AI 回复中。仅 Profile B。每次检查多使用一次模型调用。"
+                  >ⓘ</span
+                ></span
+              >
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ CONFIGURATION ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          配置
+          <span
+            class="sm-info"
+            data-tooltip="LLM 来源、硬件配置和通用设置。首次安装智能记忆时设置一次——默认值适用于大多数设置。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <p class="sm-section-title">记忆 LLM</p>
+          <div class="sm-block">
+            <label>
+              记忆 LLM
+              <span
+                class="sm-info"
+                data-tooltip="哪个 LLM 处理所有智能记忆工作——提取、总结和回顾。将此设置为较轻的模型，以节省您的主要角色扮演 LLM 用于实际故事。"
+                >ⓘ</span
+              >
+            </label>
+            <select id="sm_source" class="text_pole">
+              <option value="main">主 API</option>
+              <option value="ollama">Ollama</option>
+              <option value="openai_compatible">OpenAI 兼容</option>
+              <option value="webllm">WebLLM 扩展</option>
+              <option value="connection_profile">ST 连接配置</option>
+            </select>
+          </div>
+
+          <!-- Ollama settings (shown when source = ollama) -->
+          <div id="sm_ollama_settings" class="sm-block" style="display: none">
+            <label>
+              Ollama URL
+              <input
+                id="sm_ollama_url"
+                type="text"
+                class="text_pole"
+                placeholder="http://localhost:11434"
+              />
+            </label>
+            <label>
+              模型
+              <span
+                class="sm-info"
+                data-tooltip="从您的本地 Ollama 实例中选择一个模型。如果列表为空或过时，请点击刷新按钮。如果此浏览器无法访问 Ollama（例如远程访问 SillyTavern），将出现一个文本字段，您可以直接输入模型名称。"
+                >ⓘ</span
+              >
+            </label>
+            <div style="display: flex; gap: 6px; align-items: center">
+              <select id="sm_ollama_model" class="text_pole" style="flex: 1">
+                <option value="">- 点击刷新以加载模型 -</option>
+              </select>
+              <input
+                id="sm_ollama_model_manual"
+                type="text"
+                class="text_pole"
+                style="flex: 1; display: none"
+                placeholder="例如：llama3.2:latest"
+              />
+              <button
+                id="sm_ollama_refresh"
+                class="menu_button menu_button_icon"
+                title="从 Ollama 刷新模型列表"
+                style="flex-shrink: 0"
+              >
+                <i class="fa-solid fa-rotate"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- OpenAI Compatible settings (shown when source = openai_compatible) -->
+          <div id="sm_openai_compat_settings" class="sm-block" style="display: none">
+            <label>
+              API URL
+              <span
+                class="sm-info"
+                data-tooltip="OpenAI 兼容 API 的基础 URL。适用于 KoboldCpp、llama.cpp、vLLM、OpenRouter、OpenAI 等。请勿包含 /v1——扩展会自动附加完整路径。例如：https://text.novelai.net/oa"
+                >ⓘ</span
+              >
+              <input
+                id="sm_openai_compat_url"
+                type="text"
+                class="text_pole"
+                placeholder="http://localhost:8080"
+              />
+            </label>
+            <label>
+              API 密钥
+              <span
+                class="sm-info"
+                data-tooltip="对于不需要身份验证的本地服务器，请留空。"
+                >ⓘ</span
+              >
+              <input
+                id="sm_openai_compat_key"
+                type="password"
+                class="text_pole"
+                placeholder="sk-...（可选）"
+              />
+            </label>
+            <label>
+              模型
+              <span
+                class="sm-info"
+                data-tooltip="要请求的模型名称。留空以使用服务器默认值。"
+                >ⓘ</span
+              >
+              <input
+                id="sm_openai_compat_model"
+                type="text"
+                class="text_pole"
+                placeholder="模型名称（可选）"
+              />
+            </label>
+          </div>
+
+          <!-- ST Connection Profile settings (shown when source = connection_profile) -->
+          <div id="sm_connection_profile_settings" class="sm-block" style="display: none">
+            <label>
+              连接配置
+              <span
+                class="sm-info"
+                data-tooltip="选择一个已保存的 SillyTavern 连接配置用于记忆提取。配置的 URL、模型和 API 密钥将自动使用。仅支持 Chat Completion (openai) 和 Text Completion (textgenerationwebui) 配置类型。"
+                >ⓘ</span
+              >
+              <select id="sm_connection_profile_id" class="text_pole">
+                <option value="">- no compatible profiles found -</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Generation budget (advanced) -->
+          <div class="sm-block sm-advanced-only">
+            <label>
+              生成预算：
+              <b><span id="sm_generation_budget_value"></span></b>
+              <span
+                class="sm-info"
+                data-tooltip="每次提取调用中记忆 LLM 可以生成的最大 token 数。8192 对于任何思考模型都足够慷慨。如果在非常冗长的思考模型上提取中途中止，请提高此值。仅在您信任模型不会无限运行时设置为 -1（无限制）——失控生成将锁定 Ollama 直到手动停止。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_generation_budget" type="range" min="1024" max="32768" step="1024" />
+            <label class="checkbox_label" style="margin-top: 4px">
+              <input id="sm_generation_budget_unlimited" type="checkbox" />
+              <span>无限制（-1，请谨慎使用）</span>
+            </label>
+          </div>
+
+          <!-- Model test -->
+          <div class="sm-block sm-btn-row">
+            <button id="sm_model_test_btn" class="menu_button menu_button_icon">
+              <i class="fa-solid fa-flask"></i>
+              <span>
+                测试提取模型
+                <span
+                  class="sm-info"
+                  data-tooltip="在所有启用的提取层级上运行固定的测试场景。使用此功能检查您配置的模型是否适合智能记忆，然后再开始会话。"
+                  >ⓘ</span
+                >
+              </span>
+            </button>
+          </div>
+          <div
+            id="sm_model_test_result"
+            style="display: none"
+            class="sm-block sm_model_test_result"
+          ></div>
+
+          <p class="sm-section-title">Settings</p>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_settings_mode_advanced" type="checkbox" />
+              <span>
+                高级模式
+                <span
+                  class="sm-info"
+                  data-tooltip="显示每个层级的注入预算、位置、深度和角色。关闭以使用单个记忆预算滑块，按比例控制所有层级。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_show_activity_indicator" type="checkbox" />
+              <span>
+                处理时显示活动指示器
+                <span
+                  class="sm-info"
+                  data-tooltip="智能内存在后台提取记忆时显示一个小通知。用于了解何时可以安全发送下一条消息。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+
+          <div class="sm-block sm-advanced-only">
+            <label class="checkbox_label">
+              <input id="sm_macros_enabled" type="checkbox" />
+              <span>
+                强制宏注入模式
+                <span
+                  class="sm-info"
+                  data-tooltip="无论角色卡内容如何，强制使用宏注入模式。当您在指令模板中放置 \{{smartmemory-*}} 宏时使用此选项——智能记忆无法自动检测这些。当统一注入开启时，这会为指令模板激活 \{{smartmemory-unified}}——单个层级宏保持非活动状态，因为统一注入拥有所有层级的内容。当自动检测足够时（宏放置在角色卡字段中），请关闭此项。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label class="checkbox_label">
+              <input id="sm_unified_injection" type="checkbox" />
+              <span>
+                统一注入
+                <span
+                  class="sm-info"
+                  data-tooltip="将所有记忆层级合并到单个 IN_PROMPT 块中，而不是将每个层级注入到不同深度的命名插槽中。将最稳定的内容放在前面（正典、长期），最直接的内容放在最后（会话、弧线），以便模型在靠近其回复的位置看到当前目标。激活时禁用每个层级的深度和位置设置。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+          <div id="sm_unified_settings" style="display: none" class="sm-advanced-only">
+            <div class="sm-block">
+              <label>注入位置</label>
+              <div class="radio_group">
+                <label>
+                  <input type="radio" name="sm_unified_position" value="2" />
+                  <span>在主提示词之前</span>
+                </label>
+                <label>
+                  <input type="radio" name="sm_unified_position" value="0" />
+                  <span>在主提示词之后</span>
+                </label>
+                <label class="flex-container alignItemsCenter">
+                  <input type="radio" name="sm_unified_position" value="1" />
+                  <span>聊天内 @ 深度</span>
+                  <input
+                    id="sm_unified_depth"
+                    class="text_pole widthUnset"
+                    type="number"
+                    min="0"
+                    max="999"
+                    style="width: 4em; margin: 0 4px"
+                  />
+                  <span>作为</span>
+                  <select id="sm_unified_role" class="text_pole widthNatural">
+                    <option value="0">System</option>
+                    <option value="1">User</option>
+                    <option value="2">Assistant</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label class="checkbox_label">
+              <input id="sm_longterm_triggers_enabled" type="checkbox" />
+              <span>
+                为新记忆生成上下文触发器
+                <span
+                  class="sm-info"
+                  data-tooltip="每次提取通过后，要求记忆模型为每条新的长期和会话记忆建议同义词、相关概念和情境线索。这些用于在对话中出现相关主题时浮现记忆，即使确切的词语不同。每提取一条新记忆增加一次模型调用。Profile B 始终启用。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+          <div class="sm-block sm-advanced-only">
+            <label>
+              每 <b><span id="sm_injection_refresh_period_value"></span></b> 条 AI 消息刷新注入
+              <span
+                class="sm-info"
+                data-tooltip="在长期和会话记忆重新注入提示词之前需要经过的 AI 消息数。1 = 每条消息刷新（默认）。较高的值保持注入块在更新之间稳定，以便云 API 提示缓存保持更长时间有效。间隔期间最近事件仍在聊天历史中可见。"
+                >ⓘ</span
+              >
+            </label>
+            <input
+              id="sm_injection_refresh_period"
+              type="range"
+              min="1"
+              max="10"
+              step="1"
+              value="{{defaultSettings.injection_refresh_period}}"
+            />
+          </div>
+
+          <!-- Simplified total budget slider (hidden in advanced mode) -->
+          <div class="sm-block sm-simple-only">
+            <label>
+              记忆上下文预算：<b><span id="sm_total_budget_value"></span></b> tokens
+              <span
+                class="sm-info"
+                data-tooltip="分配给所有记忆层级的总 token 数。向右拖动获得更多上下文（更好的回忆，使用更多 token）；向左拖动减少。每个层级获得此总数的固定比例。"
+                >ⓘ</span
+              >
+            </label>
+            <input id="sm_total_budget" type="range" min="800" max="8000" step="100" />
+          </div>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_auto_tune_budgets" type="checkbox" />
+              <span>
+                自动调整预算
+                <span
+                  class="sm-info"
+                  data-tooltip="每次提取通过后，根据每个层级实际使用的量自动重新分配各层级的记忆预算。有盈余的层级将未使用的 token 提供给内容被裁剪的层级。总预算保持在您配置的限制内。如果您更喜欢在高级模式下手动调整每个层级的预算，请禁用此项。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+
+          <div class="sm-block">
+            <span>
+              宏 token
+              <span
+                class="sm-info"
+                data-tooltip="\{{smartmemory-longterm}} - 长期记忆&#10;\{{smartmemory-triggered}} - 上下文触发记忆&#10;\{{smartmemory-session}} - 会话记忆&#10;\{{smartmemory-shortterm}} - 短期摘要&#10;\{{smartmemory-scenes}} - 场景历史&#10;\{{smartmemory-arcs}} - 故事弧线&#10;\{{smartmemory-relationships}} - 关系历史&#10;\{{smartmemory-canon}} - 正典&#10;\{{smartmemory-profiles}} - 画像&#10;\{{smartmemory-epistemic}} - 视角与秘密&#10;\{{smartmemory-stateledger}} - 状态账本&#10;\{{smartmemory-unified}} - 统一块"
+                >ⓘ</span
+              >
+            </span>
+          </div>
+
+          <div class="sm-block">
+            <label>
+              硬件配置
+              <span
+                class="sm-info"
+                data-tooltip="Profile A（本地）最小化模型调用——实体提取和画像合并到现有通过中。Profile B（托管）启用更丰富的提取，使用单独的通过。根据您的记忆来源自动检测：Ollama 或 WebLLM 使用 A，主 API 或 OpenAI 兼容使用 B。"
+                >ⓘ</span
+              >
+            </label>
+            <select id="sm_hardware_profile" class="text_pole">
+              <option value="auto">自动检测（推荐）</option>
+              <option value="a">Profile A - 本地 / 低显存</option>
+              <option value="b">Profile B - 托管 / 高性能</option>
+            </select>
+            <div id="sm_hardware_profile_label" class="sm_hardware_profile_label"></div>
+          </div>
+
+          <!-- Extraction frequency (simple mode only) -->
+          <div class="sm-block sm-simple-only">
+            <label>
+              提取频率
+              <span
+                class="sm-info"
+                data-tooltip="智能记忆读取新消息并提取记忆的频率。低 = 每 5 条消息，中 = 每 3 条，高 = 每条消息。更高的频率意味着更及时的记忆，但更多的模型调用。"
+                >ⓘ</span
+              >
+            </label>
+            <select id="sm_extraction_frequency" class="text_pole">
+              <option value="low">低（每 5 条消息）</option>
+              <option value="medium">中（每 3 条消息）</option>
+              <option value="high">高（每条消息）</option>
+            </select>
+          </div>
+
+          <p class="sm-section-title">去重</p>
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_embedding_enabled" type="checkbox" />
+              <span>
+                使用语义嵌入
+                <span
+                  class="sm-info"
+                  data-tooltip="强烈推荐。按含义而非词语重叠比较记忆候选，因此同一事实或弧线的不同表述能被正确识别为重复。没有此功能，"Finn 是 Senjin 的锚"和"Finn 是 Senjin 的情感基础"会被当作两条独立的记忆。需要嵌入模型（nomic-embed-text 免费且小巧）。不可用时自动回退到关键词匹配。"
+                  >ⓘ</span
+                >
+              </span>
+            </label>
+          </div>
+          <div id="sm_embedding_config">
+            <div class="sm-block">
+              <label>
+                嵌入来源
+                <span
+                  class="sm-info"
+                  data-tooltip="哪个服务器提供嵌入向量。Ollama 是本地设置的默认值。OpenAI 兼容适用于任何实现 /v1/embeddings 端点的服务器——包括托管服务和其他本地推理服务器。"
+                  >ⓘ</span
+                >
+                <select id="sm_embedding_source" class="text_pole">
+                  <option value="ollama">Ollama</option>
+                  <option value="openai_compatible">OpenAI 兼容</option>
+                </select>
+              </label>
+            </div>
+            <div class="sm-block">
+              <label>
+                嵌入 URL
+                <span
+                  class="sm-info"
+                  data-tooltip="嵌入服务器的基础 URL。对于 Ollama，留空以使用 http://localhost:11434。对于 OpenAI 兼容服务器，输入基础 URL——/v1/embeddings 路径会自动附加。"
+                  >ⓘ</span
+                >
+                <input
+                  id="sm_embedding_url"
+                  type="text"
+                  class="text_pole"
+                  placeholder="http://localhost:11434（默认）"
+                />
+              </label>
+            </div>
+            <div class="sm-block">
+              <label>
+                嵌入模型
+                <span
+                  class="sm-info"
+                  id="sm_embedding_model_tip"
+                  data-tooltip="从您的 Ollama 实例中选择一个嵌入模型。推荐 nomic-embed-text——它小巧、快速，并且已被 SillyTavern 的 Vector Storage 扩展使用。如果此浏览器无法访问 Ollama，将出现一个文本字段，您可以直接输入模型名称。"
+                  >ⓘ</span
+                >
+              </label>
+              <!-- Ollama: dropdown populated from /api/tags with manual fallback -->
+              <div
+                id="sm_embedding_model_ollama_row"
+                style="display: flex; gap: 6px; align-items: center"
+              >
+                <select id="sm_embedding_model" class="text_pole" style="flex: 1">
+                  <option value="">- 点击刷新以加载模型 -</option>
+                </select>
+                <input
+                  id="sm_embedding_model_manual"
+                  type="text"
+                  class="text_pole"
+                  style="flex: 1; display: none"
+                  placeholder="nomic-embed-text"
+                />
+                <button
+                  id="sm_embedding_refresh"
+                  class="menu_button menu_button_icon"
+                title="从 Ollama 刷新模型列表"
+                  style="flex-shrink: 0"
+                >
+                  <i class="fa-solid fa-rotate"></i>
+                </button>
+              </div>
+              <!-- OpenAI Compatible: plain text field -->
+              <div id="sm_embedding_model_openai_row" style="display: none">
+                <input
+                  id="sm_embedding_model_openai"
+                  type="text"
+                  class="text_pole"
+                  placeholder="nomic-embed-text"
+                />
+              </div>
+            </div>
+            <div class="sm-block" id="sm_embedding_api_key_row" style="display: none">
+              <label>
+                API 密钥
+                <span
+                  class="sm-info"
+                  data-tooltip="OpenAI 兼容嵌入服务器的 API 密钥。如果您的服务器不需要身份验证，请留空。与其他智能记忆配置一起存储在扩展设置中。"
+                  >ⓘ</span
+                >
+                <input
+                  id="sm_embedding_api_key"
+                  type="text"
+                  class="text_pole"
+                  placeholder="sk-..."
+                  autocomplete="off"
+                />
+              </label>
+            </div>
+            <div class="sm-block" id="sm_embedding_keep_row">
+              <label class="checkbox_label">
+                <input id="sm_embedding_keep" type="checkbox" />
+                <span
+                  title="勾选后，嵌入模型在调用之间保持加载在 Ollama 中，而不是每次使用后卸载。加速重复的去重检查。"
+                  >保持模型在内存中</span
+                >
+              </label>
+            </div>
+            <div class="sm-block" id="sm_embedding_test_row">
+              <div class="sm-btn-row">
+                <button id="sm_embedding_test" class="menu_button menu_button_icon">
+                  <i class="fa-solid fa-plug"></i>
+                  <span>测试连接</span>
+                </button>
+              </div>
+              <span id="sm_embedding_test_result"></span>
+            </div>
+            <div class="sm-block" id="sm_embedding_install_hint_ollama">
+              <i
+                >模型必须首先安装。运行：
+                <code>ollama pull nomic-embed-text</code></i
+              >
+            </div>
+            <div class="sm-block" id="sm_embedding_install_hint_openai" style="display: none">
+              <i
+                >输入您的 OpenAI 兼容服务器的基础 URL 及其用于嵌入的模型名称。</i
+              >
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- ══ DEVELOPER ══ -->
+      <details class="sm-section">
+        <summary>
+          <i class="fa-solid fa-chevron-right sm-section-chevron"></i>
+          开发者
+          <span
+            class="sm-info"
+            data-tooltip="用于调试和开发的设置。这些不会影响记忆质量。"
+            >ⓘ</span
+          >
+        </summary>
+        <div class="sm-section-content">
+          <div class="sm-block">
+            <label class="checkbox_label">
+              <input id="sm_verbose_logging" type="checkbox" />
+              <span
+                >详细日志
+                <span
+                  class="sm-info"
+                  data-tooltip="将提取、整合、迁移和场景检测进度打印到浏览器控制台。用于调试。无论此设置如何，错误始终记录。"
+                  >ⓘ</span
+                ></span
+              >
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <hr class="sysHR" />
+
+      <!-- About -->
+      <div class="sm-block sm-btn-row">
+        <button id="sm_about" class="menu_button menu_button_icon">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>关于</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- About modal -->
+<div id="sm_about_modal" style="display: none">
+  <div style="text-align: center; padding: 10px 0 6px">
+    <i class="fa-solid fa-brain" style="font-size: 2em; color: var(--SmartReplyColor, #aaa)"></i>
+  </div>
+  <div style="text-align: center; margin-bottom: 14px">
+    <strong style="font-size: 1.2em">智能记忆</strong>
+    <div style="color: var(--SmartReplyColor, #aaa); font-size: 0.85em; margin-top: 2px">
+      v<span id="sm_about_version"></span>
+    </div>
+  </div>
+    <div style="text-align: center; margin-bottom: 16px; font-size: 0.9em">
+      由 <strong>Senjin the Dragon</strong> 创建<br />
+      <span style="color: var(--SmartReplyColor, #aaa); font-size: 0.85em"
+        >基于 AGPL-3.0 许可</span
+      >
+    </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; gap: 8px">
+      <a
+        href="https://github.com/senjinthedragon/Smart-Memory"
+        target="_blank"
+        rel="noopener"
+        class="menu_button menu_button_icon"
+        style="flex: 1; justify-content: center; text-decoration: none"
+      >
+        <i class="fa-brands fa-github"></i>
+        <span>GitHub</span>
+      </a>
+      <a
+        href="https://github.com/senjinthedragon/Smart-Memory/blob/main/README.md"
+        target="_blank"
+        rel="noopener"
+        class="menu_button menu_button_icon"
+        style="flex: 1; justify-content: center; text-decoration: none"
+      >
+        <i class="fa-solid fa-book"></i>
+        <span>文档</span>
+      </a>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <a
+        href="https://discord.com/channels/1100685673633153084/1489473563449884726"
+        target="_blank"
+        rel="noopener"
+        class="menu_button menu_button_icon"
+        style="flex: 1; justify-content: center; text-decoration: none"
+      >
+        <i class="fa-brands fa-discord"></i>
+        <span>Discord</span>
+      </a>
+      <a
+        href="https://github.com/senjinthedragon/Smart-Memory/issues"
+        target="_blank"
+        rel="noopener"
+        class="menu_button menu_button_icon"
+        style="flex: 1; justify-content: center; text-decoration: none"
+      >
+        <i class="fa-solid fa-bug"></i>
+        <span>报告问题</span>
+      </a>
+    </div>
+  </div>
+</div>
